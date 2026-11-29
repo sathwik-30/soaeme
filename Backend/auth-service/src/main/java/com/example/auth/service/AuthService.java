@@ -35,7 +35,7 @@ public class AuthService {
         String username = request.getUsername().trim();
 
         if (users.existsByUsername(username)) {
-            throw new RuntimeException(
+            throw new IllegalArgumentException(
                     "Username already exists. Please choose another username.");
         }
 
@@ -55,10 +55,10 @@ public class AuthService {
 
         User user = users.findByUsername(request.getUsername().trim())
                 .orElseThrow(() ->
-                        new RuntimeException("Invalid username or password"));
+                        new IllegalArgumentException("Invalid username or password"));
 
         if (!encoder.matches(request.getPassword(), user.getPassword())) {
-            throw new RuntimeException("Invalid username or password");
+            throw new IllegalArgumentException("Invalid username or password");
         }
 
         return jwtService.generateToken(
