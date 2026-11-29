@@ -41,6 +41,12 @@ function getRoleFromToken(token) {
 }
 
 // Use browser local date instead of UTC date
+function createMathCaptcha() {
+  const first = Math.floor(Math.random() * 9) + 1;
+  const second = Math.floor(Math.random() * 9) + 1;
+  return { question: `${first} + ${second}`, answer: String(first + second) };
+}
+
 function getLocalDate() {
   const date = new Date();
 
@@ -99,6 +105,10 @@ function App() {
 
   const [loginPassword, setLoginPassword] =
     useState("");
+
+  // Simple arithmetic CAPTCHA for login and registration
+  const [mathCaptcha, setMathCaptcha] = useState(createMathCaptcha);
+  const [captchaInput, setCaptchaInput] = useState("");
 
   // Registration
   const [registerMode, setRegisterMode] =
@@ -220,6 +230,13 @@ function App() {
     setError("");
     setInfoMessage("");
 
+    if (captchaInput.trim() !== mathCaptcha.answer) {
+      setError("Incorrect CAPTCHA. Please solve the math question.");
+      setCaptchaInput("");
+      setMathCaptcha(createMathCaptcha());
+      return;
+    }
+
     try {
       const trimmedUsername = loginUsername.trim();
       const response = await fetch(
@@ -298,6 +315,12 @@ function App() {
     if (authSubmitting) return;
     setError("");
     setInfoMessage("");
+    if (captchaInput.trim() !== mathCaptcha.answer) {
+      setError("Incorrect CAPTCHA. Please solve the math question.");
+      setCaptchaInput("");
+      setMathCaptcha(createMathCaptcha());
+      return;
+    }
     setAuthSubmitting(true);
     try {
       const response = await fetch(API_BASE + "/auth/register", {
@@ -827,6 +850,15 @@ function App() {
                 <label>Password</label>
                 <input type="password" placeholder="Enter password" value={loginPassword}
                   onChange={(e) => setLoginPassword(e.target.value)} autoComplete="current-password" required />
+                <label>Math CAPTCHA: {mathCaptcha.question} = ?</label>
+                <div className="captcha-input-row">
+                  <input type="number" inputMode="numeric" placeholder="Enter answer" value={captchaInput}
+                    onChange={(e) => setCaptchaInput(e.target.value)} required />
+                  <button type="button" className="secondary-btn" onClick={() => {
+                    setMathCaptcha(createMathCaptcha()); setCaptchaInput("");
+                  }}>New question</button>
+                </div>
+
                 <button className="primary-btn" type="submit">Login</button>
               </form>
               {infoMessage && <div className="info-box">{infoMessage}</div>}
@@ -852,6 +884,15 @@ function App() {
                 <input type="password" placeholder="Choose password (minimum 8 characters)" value={registerPassword}
                   onChange={(e) => setRegisterPassword(e.target.value)} minLength={8}
                   autoComplete="new-password" required />
+                <label>Math CAPTCHA: {mathCaptcha.question} = ?</label>
+                <div className="captcha-input-row">
+                  <input type="number" inputMode="numeric" placeholder="Enter answer" value={captchaInput}
+                    onChange={(e) => setCaptchaInput(e.target.value)} required />
+                  <button type="button" className="secondary-btn" onClick={() => {
+                    setMathCaptcha(createMathCaptcha()); setCaptchaInput("");
+                  }}>New question</button>
+                </div>
+
                 <button className="primary-btn" type="submit" disabled={authSubmitting}>
                   {authSubmitting ? "Creating account..." : "Create Account"}
                 </button>
