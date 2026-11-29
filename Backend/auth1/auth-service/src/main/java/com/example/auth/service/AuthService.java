@@ -31,6 +31,7 @@ public class AuthService {
     private final PasswordEncoder encoder;
     private final JwtService jwtService;
     private final JavaMailSender mailSender;
+    private final CaptchaService captchaService;
     private final SecureRandom random = new SecureRandom();
 
     @Value("${spring.mail.username:}")
@@ -40,16 +41,19 @@ public class AuthService {
     private String mailPassword;
 
     public AuthService(UserRepository users, PendingRegistrationRepository pendingUsers,
-            PasswordEncoder encoder, JwtService jwtService, JavaMailSender mailSender) {
+            PasswordEncoder encoder, JwtService jwtService, JavaMailSender mailSender,
+            CaptchaService captchaService) {
         this.users = users;
         this.pendingUsers = pendingUsers;
         this.encoder = encoder;
         this.jwtService = jwtService;
         this.mailSender = mailSender;
+        this.captchaService = captchaService;
     }
 
     @Transactional
     public String register(RegisterRequest request) {
+        captchaService.validate(request.getCaptchaId(), request.getCaptchaAnswer());
         String username = request.getUsername().trim();
         String email = request.getEmail().trim().toLowerCase();
 
@@ -127,6 +131,7 @@ public class AuthService {
     }
 
     public String login(LoginRequest request) {
+        captchaService.validate(request.getCaptchaId(), request.getCaptchaAnswer());
         User user = users.findByUsername(request.getUsername().trim())
                 .orElseThrow(() -> new RuntimeException("Invalid username or password"));
 
