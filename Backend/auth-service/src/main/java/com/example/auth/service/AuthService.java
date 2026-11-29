@@ -17,21 +17,25 @@ public class AuthService {
     private final UserRepository users;
     private final PasswordEncoder encoder;
     private final JwtService jwtService;
+    private final CaptchaService captchaService;
 
     public AuthService(
             UserRepository users,
             PasswordEncoder encoder,
-            JwtService jwtService) {
+            JwtService jwtService,
+            CaptchaService captchaService) {
 
         this.users = users;
         this.encoder = encoder;
         this.jwtService = jwtService;
+        this.captchaService = captchaService;
     }
 
     // User Registration
     @Transactional
     public String register(RegisterRequest request) {
 
+        captchaService.validate(request.getCaptchaId(), request.getCaptchaAnswer());
         String username = request.getUsername().trim();
 
         if (users.existsByUsername(username)) {
@@ -53,6 +57,7 @@ public class AuthService {
     // User Login
     public String login(LoginRequest request) {
 
+        captchaService.validate(request.getCaptchaId(), request.getCaptchaAnswer());
         User user = users.findByUsername(request.getUsername().trim())
                 .orElseThrow(() ->
                         new IllegalArgumentException("Invalid username or password"));
