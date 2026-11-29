@@ -1,69 +1,120 @@
-
 package com.example.gateway.security;
 
-import java.nio.charset.StandardCharsets;
-import java.util.Date;
+import java.util.Locale;
 
-import javax.crypto.SecretKey;
+import org.springframework.cloud.gateway.filter.GatewayFilterChain;
+import org.springframework.cloud.gateway.filter.GlobalFilter;
+import org.springframework.core.Ordered;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.server.reactive.ServerHttpRequest;
+import org.springframework.stereotype.Component;
+import org.springframework.web.server.ServerWebExchange;
 
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.stereotype.Service;
+import reactor.core.publisher.Mono;
 
-import io.jsonwebtoken.Claims;
-import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.security.Keys;
+/**
+ * Central JWT boundary for all downstream services.
+ * Business services trust identity headers only when their ports are not exposed
+ * directly to untrusted clients.
+ */
+@Component
+public class JwtAuthenticationFilter implements GlobalFilter, Ordered {
 
-@Service
-public class JwtService {
+    private final JwtService jwtService;
 
-    private final SecretKey secretKey;
-    private final long expiration;
-
-    public JwtService(
-            @Value("${jwt.secret}") String secret,
-            @Value("${jwt.expiration}") long expiration) {
-
-        this.secretKey = Keys.hmacShaKeyFor(
-                secret.getBytes(StandardCharsets.UTF_8)
-        );
-
-        this.expiration = expiration;
+    public JwtAuthenticationFilter(JwtService jwtService) {
+        this.jwtService = jwtService;
     }
 
-    // Extract username from JWT
-    public String extractUsername(String token) {
-        return extractAllClaims(token).getSubject();
+    @Override
+    public int getOrder() {
+        return -100;
     }
 
-    // Extract role from JWT
-    public String extractRole(String token) {
-        return extractAllClaims(token).get("role", String.class);
+    @Override
+    public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
+        String path = exchange.getRequest().getURI().getPath();
+        HttpMethod method = exchange.getRequest().getMethod();
+
+        if (isPublic(path) || method == HttpMethod.OPTIONS) {
+            return chain.filter(exchange);
+        }
+
+        String authorization = exchange.getRequest().getHeaders().getFirst(HttpHeaders.AUTHORIZATION);
+        if (authorization == null || !authorization.startsWith("Bearer ")) {
+            return unauthorized(exchange);
+        }
+
+        String token = authorization.substring(7).trim();
+        if (token.isEmpty()) {
+            return unauthorized(exchange);
+        }
+
+        final String username;
+        final String role;
+        try {
+            username = jwtService.extractUsername(token);
+            role = jwtService.extractRole(token);
+            if (username == null || username.isBlank() || role == null || role.isBlank()) {
+                return unauthorized(exchange);
+            }
+        } catch (Exception ex) {
+            return unauthorized(exchange);
+        }
+
+        String normalizedRole = role.toUpperCase(Locale.ROOT).replace("ROLE_", "");
+        if (!isAllowed(path, method, normalizedRole)) {
+            exchange.getResponse().setStatusCode(HttpStatus.FORBIDDEN);
+            return exchange.getResponse().setComplete();
+        }
+
+        ServerHttpRequest request = exchange.getRequest().mutate()
+                .headers(headers -> {
+                    headers.remove("X-Username");
+                    headers.remove("X-Role");
+                    headers.set("X-Username", username);
+                    headers.set("X-Role", normalizedRole);
+                })
+                .build();
+
+        return chain.filter(exchange.mutate().request(request).build());
     }
 
-    // Validate JWT
-    public boolean isTokenValid(String token, String username) {
-
-        String extractedUsername = extractUsername(token);
-
-        return extractedUsername.equals(username)
-                && !isTokenExpired(token);
+    private boolean isPublic(String path) {
+        return "/auth/login".equals(path)
+                || "/auth/register".equals(path)
+                || path.startsWith("/actuator/health")
+                || "/error".equals(path);
     }
 
-    // Check token expiration
-    private boolean isTokenExpired(String token) {
+    private boolean isAllowed(String path, HttpMethod method, String role) {
+        if ("ADMIN".equals(role)) {
+            return !path.startsWith("/billing/internal/");
+        }
 
-        return extractAllClaims(token)
-                .getExpiration()
-                .before(new Date());
+        if (!"USER".equals(role)) {
+            return false;
+        }
+
+        if (path.startsWith("/parking/")) {
+            return HttpMethod.GET.equals(method) && "/parking/slots".equals(path);
+        }
+
+        if (path.startsWith("/bookings/")) {
+            return !HttpMethod.GET.equals(method) || path.equals("/bookings/my");
+        }
+
+        if (path.startsWith("/billing/")) {
+            return HttpMethod.GET.equals(method) && "/billing/my".equals(path);
+        }
+
+        return false;
     }
 
-    // Extract all claims
-    private Claims extractAllClaims(String token) {
-
-        return Jwts.parser()
-                .verifyWith(secretKey)
-                .build()
-                .parseSignedClaims(token)
-                .getPayload();
+    private Mono<Void> unauthorized(ServerWebExchange exchange) {
+        exchange.getResponse().setStatusCode(HttpStatus.UNAUTHORIZED);
+        return exchange.getResponse().setComplete();
     }
 }
