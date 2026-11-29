@@ -7,13 +7,24 @@ import com.example.auth.dto.LoginRequest;
 import com.example.auth.dto.RegisterRequest;
 import com.example.auth.dto.VerifyOtpRequest;
 import com.example.auth.service.AuthService;
+import com.example.auth.service.CaptchaService;
 import jakarta.validation.Valid;
 
 @RestController
 @RequestMapping("/auth")
 public class AuthController {
     private final AuthService authService;
-    public AuthController(AuthService authService) { this.authService=authService; }
+    private final CaptchaService captchaService;
+
+    public AuthController(AuthService authService, CaptchaService captchaService) {
+        this.authService = authService;
+        this.captchaService = captchaService;
+    }
+
+    @GetMapping("/captcha")
+    public ResponseEntity<Map<String, String>> captcha() {
+        return ResponseEntity.ok(captchaService.createChallenge());
+    }
 
     @PostMapping("/register")
     public ResponseEntity<Map<String,String>> register(@Valid @RequestBody RegisterRequest request) {
