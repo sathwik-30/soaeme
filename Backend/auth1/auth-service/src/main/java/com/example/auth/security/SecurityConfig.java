@@ -23,12 +23,17 @@ public class SecurityConfig {
 
         http
             .csrf(csrf -> csrf.disable())
-
             .authorizeHttpRequests(auth -> auth
-            	    .requestMatchers("/auth/register", "/auth/login", "/auth/verify-otp", "/auth/resend-otp", "/error").permitAll()
-            	    .anyRequest().authenticated()
-            	)
-
+                .requestMatchers(
+                    "/auth/register",
+                    "/auth/login",
+                    "/auth/captcha",
+                    "/auth/verify-otp",
+                    "/auth/resend-otp",
+                    "/error"
+                ).permitAll()
+                .anyRequest().authenticated()
+            )
             .addFilterBefore(
                 jwtAuthenticationFilter,
                 UsernamePasswordAuthenticationFilter.class
