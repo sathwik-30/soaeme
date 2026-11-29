@@ -15,9 +15,8 @@ import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
 
 /**
- * Central JWT boundary for all downstream services.
- * Business services trust identity headers only when their ports are not exposed
- * directly to untrusted clients.
+ * Validates JWTs centrally and forwards verified identity headers to services.
+ * Downstream service ports must not be exposed directly to untrusted clients.
  */
 @Component
 public class JwtAuthenticationFilter implements GlobalFilter, Ordered {
@@ -38,7 +37,7 @@ public class JwtAuthenticationFilter implements GlobalFilter, Ordered {
         String path = exchange.getRequest().getURI().getPath();
         HttpMethod method = exchange.getRequest().getMethod();
 
-        if (isPublic(path) || method == HttpMethod.OPTIONS) {
+        if (isPublic(path) || HttpMethod.OPTIONS.equals(method)) {
             return chain.filter(exchange);
         }
 
@@ -91,6 +90,7 @@ public class JwtAuthenticationFilter implements GlobalFilter, Ordered {
 
     private boolean isAllowed(String path, HttpMethod method, String role) {
         if ("ADMIN".equals(role)) {
+            // Internal billing endpoint is service-to-service only.
             return !path.startsWith("/billing/internal/");
         }
 
@@ -99,18 +99,22 @@ public class JwtAuthenticationFilter implements GlobalFilter, Ordered {
         }
 
         if (path.startsWith("/parking/")) {
-            return HttpMethod.GET.equals(method) && "/parking/slots".equals(path);
+            return HttpMethod.GET.equals(method)
+                    && ("/parking/slots".equals(path) || path.matches("/parking/slots/[0-9]+"));
         }
 
-        if (path.startsWith("/bookings/")) {
-            return !HttpMethod.GET.equals(method) || path.equals("/bookings/my");
+        if ("/bookings".equals(path)) {
+            return HttpMethod.POST.equals(method);
+        }
+        if ("/bookings/my".equals(path)) {
+            return HttpMethod.GET.equals(method);
+        }
+        if (path.matches("/bookings/[0-9]+/check-in")
+                || path.matches("/bookings/[0-9]+/check-out")) {
+            return HttpMethod.POST.equals(method);
         }
 
-        if (path.startsWith("/billing/")) {
-            return HttpMethod.GET.equals(method) && "/billing/my".equals(path);
-        }
-
-        return false;
+        return "/billing/my".equals(path) && HttpMethod.GET.equals(method);
     }
 
     private Mono<Void> unauthorized(ServerWebExchange exchange) {
