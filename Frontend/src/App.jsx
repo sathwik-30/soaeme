@@ -41,12 +41,6 @@ function getRoleFromToken(token) {
 }
 
 // Use browser local date instead of UTC date
-function createMathCaptcha() {
-  const first = Math.floor(Math.random() * 9) + 1;
-  const second = Math.floor(Math.random() * 9) + 1;
-  return { question: `${first} + ${second}`, answer: String(first + second) };
-}
-
 function getLocalDate() {
   const date = new Date();
 
@@ -107,8 +101,25 @@ function App() {
     useState("");
 
   // Simple arithmetic CAPTCHA for login and registration
-  const [mathCaptcha, setMathCaptcha] = useState(createMathCaptcha);
+  const [mathCaptcha, setMathCaptcha] = useState(null);
   const [captchaInput, setCaptchaInput] = useState("");
+
+  const loadMathCaptcha = async () => {
+    try {
+      const response = await fetch(`${API_BASE}/auth/captcha`);
+      if (!response.ok) throw new Error("Unable to load CAPTCHA");
+      const challenge = await response.json();
+      setMathCaptcha(challenge);
+      setCaptchaInput("");
+    } catch (captchaError) {
+      console.error("CAPTCHA load error:", captchaError);
+      setError("Unable to load CAPTCHA. Please refresh the page.");
+    }
+  };
+
+  useEffect(() => {
+    if (!token) loadMathCaptcha();
+  }, [token]);
 
   // Registration
   const [registerMode, setRegisterMode] =
@@ -230,13 +241,6 @@ function App() {
     setError("");
     setInfoMessage("");
 
-    if (captchaInput.trim() !== mathCaptcha.answer) {
-      setError("Incorrect CAPTCHA. Please solve the math question.");
-      setCaptchaInput("");
-      setMathCaptcha(createMathCaptcha());
-      return;
-    }
-
     try {
       const trimmedUsername = loginUsername.trim();
       const response = await fetch(
@@ -250,11 +254,14 @@ function App() {
           body: JSON.stringify({
             username: trimmedUsername,
             password: loginPassword,
+            captchaId: mathCaptcha?.captchaId,
+            captchaAnswer: captchaInput,
           }),
         }
       );
 
       const data = (await response.text()).trim();
+      await loadMathCaptcha();
 
       if (!response.ok) {
         let message = "Invalid username or password.";
@@ -328,10 +335,13 @@ function App() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           username: registerUsername.trim(),
-          password: registerPassword
+          password: registerPassword,
+          captchaId: mathCaptcha?.captchaId,
+          captchaAnswer: captchaInput
         })
       });
       const data = await parseResponseJson(response);
+      await loadMathCaptcha();
       if (!response.ok) {
         setError(data.message || data.error || ("Registration failed (HTTP " + response.status + ")."));
         return;
@@ -850,12 +860,12 @@ function App() {
                 <label>Password</label>
                 <input type="password" placeholder="Enter password" value={loginPassword}
                   onChange={(e) => setLoginPassword(e.target.value)} autoComplete="current-password" required />
-                <label>Math CAPTCHA: {mathCaptcha.question} = ?</label>
+                <label>Math CAPTCHA: {mathCaptcha?.question || "Loading..."} = ?</label>
                 <div className="captcha-input-row">
                   <input type="number" inputMode="numeric" placeholder="Enter answer" value={captchaInput}
                     onChange={(e) => setCaptchaInput(e.target.value)} required />
                   <button type="button" className="secondary-btn" onClick={() => {
-                    setMathCaptcha(createMathCaptcha()); setCaptchaInput("");
+                    loadMathCaptcha();
                   }}>New question</button>
                 </div>
 
