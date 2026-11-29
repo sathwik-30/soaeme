@@ -28,6 +28,7 @@ public class SecurityConfig {
                 .requestMatchers(
                     "/auth/register",
                     "/auth/login",
+                    "/auth/captcha",
                     "/error"
                 ).permitAll()
                 .anyRequest().authenticated()
