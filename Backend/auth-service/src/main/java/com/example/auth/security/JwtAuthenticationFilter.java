@@ -1,3 +1,4 @@
+
 package com.example.auth.security;
 
 import java.io.IOException;
@@ -27,7 +28,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     protected void doFilterInternal(
             HttpServletRequest request,
             HttpServletResponse response,
-            FilterChain filterChain) throws ServletException, IOException {
+            FilterChain filterChain)
+            throws ServletException, IOException {
 
         String authHeader = request.getHeader("Authorization");
 
@@ -36,27 +38,33 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             return;
         }
 
-        String token = authHeader.substring(7).trim();
+        String token = authHeader.substring(7);
 
         try {
             String username = jwtService.extractUsername(token);
             String role = jwtService.extractRole(token);
 
-            if (username != null && !username.isBlank()
-                    && role != null && !role.isBlank()
-                    && SecurityContextHolder.getContext().getAuthentication() == null
-                    && jwtService.isTokenValid(token, username)) {
+            if (username != null &&
+                    SecurityContextHolder.getContext().getAuthentication() == null) {
 
-                UsernamePasswordAuthenticationToken authentication =
-                        new UsernamePasswordAuthenticationToken(
-                                username,
-                                null,
-                                List.of(new SimpleGrantedAuthority("ROLE_" + role)));
+                if (jwtService.isTokenValid(token, username)) {
 
-                SecurityContextHolder.getContext().setAuthentication(authentication);
+                    UsernamePasswordAuthenticationToken authentication =
+                            new UsernamePasswordAuthenticationToken(
+                                    username,
+                                    null,
+                                    List.of(
+                                            new SimpleGrantedAuthority("ROLE_" + role)
+                                    )
+                            );
+
+                    SecurityContextHolder.getContext()
+                            .setAuthentication(authentication);
+                }
             }
-        } catch (io.jsonwebtoken.JwtException | IllegalArgumentException ex) {
-            SecurityContextHolder.clearContext();
+
+        } catch (Exception e) {
+            // Invalid token: protected endpoints will reject unauthenticated requests.
         }
 
         filterChain.doFilter(request, response);

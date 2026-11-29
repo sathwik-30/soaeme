@@ -237,7 +237,7 @@ function App() {
         }
       );
 
-      const data = await response.text();
+      const data = (await response.text()).trim();
 
       if (!response.ok) {
         let message = "Invalid username or password.";

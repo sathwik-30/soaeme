@@ -1,9 +1,11 @@
+
 package com.example.auth.controller;
+
+import java.util.Map;
 
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import com.example.auth.dto.AuthResponse;
 import com.example.auth.dto.LoginRequest;
 import com.example.auth.dto.RegisterRequest;
 import com.example.auth.service.AuthService;
@@ -20,29 +22,24 @@ public class AuthController {
         this.authService = authService;
     }
 
-    // Register a new user
     @PostMapping("/register")
-    public ResponseEntity<AuthResponse> register(
+    public ResponseEntity<Map<String, String>> register(
             @Valid @RequestBody RegisterRequest request) {
 
-        AuthResponse response = authService.register(request);
-
-        return ResponseEntity.ok(response);
+        return ResponseEntity.ok(
+                Map.of("message", authService.register(request))
+        );
     }
 
-    // Login and generate JWT token
     @PostMapping("/login")
     public ResponseEntity<String> login(
             @Valid @RequestBody LoginRequest request) {
 
-        String token = authService.login(request);
-
-        return ResponseEntity.ok(token);
+        return ResponseEntity.ok(authService.login(request));
     }
-    // Protected endpoint - requires JWT
+
     @GetMapping("/test")
     public ResponseEntity<String> test() {
-
         return ResponseEntity.ok("JWT authentication successful");
     }
 }

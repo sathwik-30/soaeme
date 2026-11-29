@@ -1,3 +1,4 @@
+
 package com.example.auth.security;
 
 import java.nio.charset.StandardCharsets;
@@ -22,12 +23,16 @@ public class JwtService {
             @Value("${jwt.secret}") String secret,
             @Value("${jwt.expiration}") long expiration) {
 
-        byte[] keyBytes = secret.getBytes(StandardCharsets.UTF_8);
-        this.secretKey = Keys.hmacShaKeyFor(keyBytes);
+        this.secretKey = Keys.hmacShaKeyFor(
+                secret.getBytes(StandardCharsets.UTF_8)
+        );
+
         this.expiration = expiration;
     }
 
+    // Generate JWT token
     public String generateToken(String username, String role) {
+
         Date now = new Date();
         Date expiryDate = new Date(now.getTime() + expiration);
 
@@ -40,22 +45,36 @@ public class JwtService {
                 .compact();
     }
 
+    // Extract username from JWT
     public String extractUsername(String token) {
         return extractAllClaims(token).getSubject();
     }
 
+    // Extract role from JWT
     public String extractRole(String token) {
         return extractAllClaims(token).get("role", String.class);
     }
 
+    // Validate JWT
     public boolean isTokenValid(String token, String username) {
-        Claims claims = extractAllClaims(token);
-        return username.equals(claims.getSubject())
-                && claims.getExpiration() != null
-                && claims.getExpiration().after(new Date());
+
+        String extractedUsername = extractUsername(token);
+
+        return extractedUsername.equals(username)
+                && !isTokenExpired(token);
     }
 
+    // Check token expiration
+    private boolean isTokenExpired(String token) {
+
+        return extractAllClaims(token)
+                .getExpiration()
+                .before(new Date());
+    }
+
+    // Extract all claims
     private Claims extractAllClaims(String token) {
+
         return Jwts.parser()
                 .verifyWith(secretKey)
                 .build()

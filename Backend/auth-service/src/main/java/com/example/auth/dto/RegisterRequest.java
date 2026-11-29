@@ -1,16 +1,18 @@
+
 package com.example.auth.dto;
 
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 
 public class RegisterRequest {
 
     @NotBlank
+    @Size(min = 3, max = 40)
     private String username;
 
     @NotBlank
+    @Size(min = 8, max = 72)
     private String password;
-
-    private String role;
 
     public String getUsername() {
         return username;
@@ -26,13 +28,5 @@ public class RegisterRequest {
 
     public void setPassword(String password) {
         this.password = password;
-    }
-
-    public String getRole() {
-        return role;
-    }
-
-    public void setRole(String role) {
-        this.role = role;
     }
 }

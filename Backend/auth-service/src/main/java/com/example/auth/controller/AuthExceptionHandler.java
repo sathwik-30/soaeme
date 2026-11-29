@@ -1,3 +1,4 @@
+
 package com.example.auth.controller;
 
 import java.util.Map;
@@ -15,32 +16,53 @@ public class AuthExceptionHandler {
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<Map<String, String>> handleValidation(
             MethodArgumentNotValidException ex) {
+
         String message = ex.getBindingResult().getFieldErrors().stream()
                 .findFirst()
                 .map(error -> error.getField() + ": " + error.getDefaultMessage())
-                .orElse("Please provide a valid username and password.");
+                .orElse("Please check the registration details.");
 
-        return ResponseEntity.badRequest().body(Map.of("message", message));
+        return ResponseEntity.badRequest()
+                .body(Map.of("message", message));
     }
 
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<Map<String, String>> handleDatabaseConflict(
             DataIntegrityViolationException ex) {
+
         return ResponseEntity.status(HttpStatus.CONFLICT)
-                .body(Map.of("message", "That username is already registered."));
+                .body(Map.of("message",
+                        "That username is already registered. Try another one or log in."));
     }
 
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<Map<String, String>> handleBadRequest(
             IllegalArgumentException ex) {
-        String message = ex.getMessage() == null
-                ? "Invalid request."
-                : ex.getMessage();
 
-        HttpStatus status = "Invalid username or password".equals(message)
-                ? HttpStatus.UNAUTHORIZED
-                : HttpStatus.BAD_REQUEST;
+        return ResponseEntity.badRequest()
+                .body(Map.of("message",
+                        safeMessage(ex.getMessage(), "Invalid request.")));
+    }
 
-        return ResponseEntity.status(status).body(Map.of("message", message));
+    @ExceptionHandler(IllegalStateException.class)
+    public ResponseEntity<Map<String, String>> handleConfigurationError(
+            IllegalStateException ex) {
+
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .body(Map.of("message",
+                        safeMessage(ex.getMessage(), "Service is temporarily unavailable.")));
+    }
+
+    @ExceptionHandler(RuntimeException.class)
+    public ResponseEntity<Map<String, String>> handleExpectedError(
+            RuntimeException ex) {
+
+        return ResponseEntity.badRequest()
+                .body(Map.of("message",
+                        safeMessage(ex.getMessage(), "Request could not be completed.")));
+    }
+
+    private String safeMessage(String message, String fallback) {
+        return message == null || message.isBlank() ? fallback : message;
     }
 }

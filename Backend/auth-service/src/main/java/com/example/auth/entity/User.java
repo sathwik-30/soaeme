@@ -1,3 +1,4 @@
+
 package com.example.auth.entity;
 
 import jakarta.persistence.*;
@@ -19,8 +20,7 @@ public class User {
     @Column(nullable = false)
     private String role;
 
-    public User() {
-    }
+    public User() {}
 
     public User(String username, String password, String role) {
         this.username = username;

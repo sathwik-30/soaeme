@@ -13,10 +13,12 @@ import com.example.billing.entity.Bill;
 import com.example.billing.repository.BillRepository;
 
 @Service
-public class BillingService {
+public class BillingService 
+{
     private final BillRepository billRepository;
 
-    public BillingService(BillRepository billRepository) {
+    public BillingService(BillRepository billRepository) 
+    {
         this.billRepository = billRepository;
     }
 
