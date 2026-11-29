@@ -8,6 +8,7 @@ import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -23,12 +24,14 @@ import com.example.auth.service.AuthService;
 @ExtendWith(MockitoExtension.class)
 class AuthServiceTests {
 
+    private static final String TEST_SECRET =
+            "ThisIsASecretKeyForParkGridPS011Project2026Secure";
+
     @Mock
     private UserRepository userRepository;
 
     private final PasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
-    private final JwtService jwtService = new JwtService(
-            "ThisIsASecretKeyForParkGridPS011Project2026Secure", 3600000L);
+    private final JwtService jwtService = new JwtService(TEST_SECRET, 3600000L);
 
     private AuthService authService;
 
@@ -38,28 +41,26 @@ class AuthServiceTests {
     }
 
     @Test
-    void registerStoresBcryptPasswordAndDefaultUserRole() {
+    void registerStoresBcryptPasswordAndAlwaysAssignsUserRole() {
         RegisterRequest request = new RegisterRequest();
         request.setUsername("alice");
         request.setPassword("secret123");
-        request.setRole("ADMIN");
 
         when(userRepository.existsByUsername("alice")).thenReturn(false);
-        when(userRepository.save(any(User.class))).thenAnswer(invocation -> {
-            User user = invocation.getArgument(0);
-            return user;
-        });
+        when(userRepository.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        var response = authService.register(request);
+        String response = authService.register(request);
 
-        assertEquals("alice", response.getUsername());
-        assertEquals("USER", response.getRole());
-        var captor = org.mockito.ArgumentCaptor.forClass(User.class);
+        assertEquals("Registration successful. You can now log in.", response);
+
+        ArgumentCaptor<User> captor = ArgumentCaptor.forClass(User.class);
         verify(userRepository).save(captor.capture());
         User saved = captor.getValue();
+
+        assertEquals("alice", saved.getUsername());
+        assertEquals("USER", saved.getRole());
         assertNotEquals("secret123", saved.getPassword());
         assertTrue(passwordEncoder.matches("secret123", saved.getPassword()));
-        assertEquals("USER", saved.getRole());
     }
 
     @Test
@@ -70,8 +71,7 @@ class AuthServiceTests {
 
         when(userRepository.existsByUsername("alice")).thenReturn(true);
 
-        assertThrows(IllegalArgumentException.class,
-                () -> authService.register(request));
+        assertThrows(IllegalArgumentException.class, () -> authService.register(request));
         verify(userRepository, never()).save(any(User.class));
     }
 
@@ -99,7 +99,17 @@ class AuthServiceTests {
         request.setUsername("alice");
         request.setPassword("wrong-password");
 
-        assertThrows(IllegalArgumentException.class,
-                () -> authService.login(request));
+        assertThrows(IllegalArgumentException.class, () -> authService.login(request));
+    }
+
+    @Test
+    void loginRejectsUnknownUsername() {
+        when(userRepository.findByUsername("missing")).thenReturn(Optional.empty());
+
+        LoginRequest request = new LoginRequest();
+        request.setUsername("missing");
+        request.setPassword("secret123");
+
+        assertThrows(IllegalArgumentException.class, () -> authService.login(request));
     }
 }
