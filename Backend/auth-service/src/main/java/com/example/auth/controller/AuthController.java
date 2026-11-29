@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.*;
 import com.example.auth.dto.LoginRequest;
 import com.example.auth.dto.RegisterRequest;
 import com.example.auth.service.AuthService;
+import com.example.auth.service.CaptchaService;
 
 import jakarta.validation.Valid;
 
@@ -17,9 +18,16 @@ import jakarta.validation.Valid;
 public class AuthController {
 
     private final AuthService authService;
+    private final CaptchaService captchaService;
 
-    public AuthController(AuthService authService) {
+    public AuthController(AuthService authService, CaptchaService captchaService) {
         this.authService = authService;
+        this.captchaService = captchaService;
+    }
+
+    @GetMapping("/captcha")
+    public ResponseEntity<Map<String, String>> captcha() {
+        return ResponseEntity.ok(captchaService.createChallenge());
     }
 
     @PostMapping("/register")
