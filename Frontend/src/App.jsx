@@ -322,12 +322,6 @@ function App() {
     if (authSubmitting) return;
     setError("");
     setInfoMessage("");
-    if (captchaInput.trim() !== mathCaptcha.answer) {
-      setError("Incorrect CAPTCHA. Please solve the math question.");
-      setCaptchaInput("");
-      setMathCaptcha(createMathCaptcha());
-      return;
-    }
     setAuthSubmitting(true);
     try {
       const response = await fetch(API_BASE + "/auth/register", {
