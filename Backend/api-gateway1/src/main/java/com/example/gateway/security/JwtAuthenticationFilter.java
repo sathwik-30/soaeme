@@ -84,6 +84,7 @@ public class JwtAuthenticationFilter implements GlobalFilter, Ordered {
     private boolean isPublic(String path) {
         return "/auth/login".equals(path)
                 || "/auth/register".equals(path)
+                || "/auth/captcha".equals(path)
                 || path.startsWith("/actuator/health")
                 || "/error".equals(path);
     }
